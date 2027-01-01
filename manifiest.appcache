@@ -1,0 +1,20 @@
+CACHE MANIFEST
+# v1
+
+index.html
+cache.html
+ui.html
+alert.mjs
+psfree.mjs
+lapse.mjs
+send.mjs
+config.mjs
+goldhen.bin
+psfree_lapse.cache
+about.html
+fonts/LiberationMono-Regular.ttf
+
+NETWORK:
+*
+
+FALLBACK:

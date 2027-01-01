@@ -1,0 +1,217 @@
+<!-- Copyright (C) 2023-2025 anonymous
+     PSFree — GNU AGPL v3+ — see LICENSE/COPYING -->
+<html>
+    <head>
+        <meta charset='utf-8'>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>PSFree-Lapse Exploit For PS4 9.00</title>
+        <style>
+            @font-face {
+                font-family: 'logging';
+                src: url('fonts/LiberationMono-Regular.ttf');
+            }
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            html, body { height: 100%; }
+            body {
+                font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+                background: #0a0e1a;
+                color: #e5e7eb;
+                display: flex;
+                flex-direction: column;
+                min-height: 100vh;
+            }
+            .wrap {
+                flex: 1;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+                padding: 20px;
+                min-height: 0;
+            }
+            @media (max-width: 800px) {
+                .wrap { grid-template-columns: 1fr; }
+            }
+            .left {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                gap: 18px;
+                background: #121826;
+                border: 1px solid #1e2a3a;
+                border-radius: 16px;
+                padding: 32px;
+            }
+            .left .skull {
+                font-size: 64px;
+                line-height: 1;
+            }
+            .left h1 {
+                font-size: 28px;
+                font-weight: 800;
+                letter-spacing: 0.5px;
+                color: #e5e7eb;
+            }
+            .left h1 .gold {
+                color: #f5b301;
+            }
+            .left .fw {
+                font-size: 14px;
+                color: #6b7280;
+                letter-spacing: 1px;
+                text-transform: uppercase;
+            }
+            .left .fw b { color: #22c55e; }
+            .left .status {
+                font-size: 13px;
+                color: #6b7280;
+                padding: 8px 16px;
+                border: 1px solid #1e2a3a;
+                border-radius: 20px;
+                background: #0a0e1a;
+            }
+            .left .status.ok { color: #22c55e; border-color: #22c55e; }
+            .left .status.warn { color: #f59e0b; border-color: #f59e0b; }
+            .left .status.err { color: #ef4444; border-color: #ef4444; }
+            .right {
+                display: flex;
+                flex-direction: column;
+                background: #121826;
+                border: 1px solid #1e2a3a;
+                border-radius: 16px;
+                overflow: hidden;
+                min-height: 0;
+            }
+            .right .bar {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 12px 16px;
+                border-bottom: 1px solid #1e2a3a;
+                font-size: 12px;
+                color: #6b7280;
+                text-transform: uppercase;
+                letter-spacing: 1.2px;
+            }
+            .right .bar .dot {
+                display: inline-block;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: #6b7280;
+                margin-right: 6px;
+            }
+            .right .bar .dot.ok { background: #22c55e; }
+            .right .bar .dot.err { background: #ef4444; }
+            #console {
+                font-family: 'logging', "JetBrains Mono", "Consolas", monospace;
+                background: #05070d;
+                color: #d1d5db;
+                padding: 14px;
+                font-size: 12px;
+                line-height: 1.6;
+                flex: 1;
+                overflow-y: auto;
+                white-space: pre-wrap;
+                word-break: break-word;
+                min-height: 0;
+            }
+            footer {
+                text-align: center;
+                padding: 10px;
+                font-size: 11px;
+                color: #4b5563;
+                letter-spacing: 0.5px;
+            }
+            footer b { color: #9ca3af; font-weight: 600; }
+            a { color: #3b82f6; }
+        </style>
+        <script>
+        // First visit: AppCache not primed → go prime it.
+        if (window.applicationCache.status == '0') {
+            window.location.replace("cache.html");
+        }
+        </script>
+    </head>
+    <body>
+        <div class="wrap">
+            <div class="left">
+                <div class="skull">💀</div>
+                <h1><span class="gold">GoldHen</span> for fw 9.00</h1>
+                <div class="fw" id="fwLine">detecting firmware…</div>
+                <div class="status" id="statusPill">booting…</div>
+            </div>
+            <div class="right">
+                <div class="bar">
+                    <span>terminal</span>
+                    <span><span class="dot" id="termDot"></span><span id="termState">idle</span></span>
+                </div>
+                <pre id="console"></pre>
+            </div>
+        </div>
+        <footer>by <b>fresh910</b> — see <a href='./about.html' data-jslicense='1'>license</a></footer>
+
+        <script>
+        (function () {
+            "use strict";
+
+            var $ = function (id) { return document.getElementById(id); };
+            var consoleEl = $("console");
+            var fwLine = $("fwLine");
+            var statusPill = $("statusPill");
+            var termDot = $("termDot");
+            var termState = $("termState");
+
+            function log(msg) {
+                consoleEl.textContent += msg + "\n";
+                consoleEl.scrollTop = consoleEl.scrollHeight;
+            }
+
+            function setPill(text, cls) {
+                statusPill.textContent = text;
+                statusPill.className = "status" + (cls ? " " + cls : "");
+            }
+
+            function setTerm(text, cls) {
+                termState.textContent = text;
+                termDot.className = "dot" + (cls ? " " + cls : "");
+            }
+
+            // --- firmware ---
+            var ua = navigator.userAgent || "";
+            var m = ua.match(/PlayStation 4\/([\d.]+)/) || ua.match(/PS4; ([\d.]+)/);
+            if (m) {
+                var fw = m[1];
+                var ok = fw.indexOf("9.00") === 0;
+                fwLine.innerHTML = "firmware: <b>" + fw + "</b>" + (ok ? " — supported" : " — untested");
+                log("firmware: " + fw + (ok ? " (supported)" : " (untested)"));
+            } else {
+                fwLine.textContent = "firmware: unknown";
+                log("firmware: could not detect from UA");
+            }
+
+            // --- auto-run chain ---
+            log("PSFree-Lapse host ready");
+            log("booting alert.mjs → psfree.mjs → lapse.mjs → send.mjs → goldhen.bin");
+            setPill("running…", "warn");
+            setTerm("running", "ok");
+
+            var s = document.createElement("script");
+            s.type = "module";
+            s.src = "./alert.mjs";
+            s.onload = function () {
+                log("alert.mjs loaded");
+                setPill("chain active", "ok");
+                setTerm("active", "ok");
+            };
+            s.onerror = function () {
+                log("ERROR: failed to load ./alert.mjs");
+                setPill("load failed", "err");
+                setTerm("error", "err");
+            };
+            document.head.appendChild(s);
+        })();
+        </script>
+    </body>
+</html>
