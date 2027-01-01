@@ -43,7 +43,6 @@
                 border-radius: 16px;
                 padding: 32px;
             }
-            .left .skull { font-size: 64px; line-height: 1; }
             .left h1 {
                 font-size: 28px;
                 font-weight: 800;
@@ -121,84 +120,19 @@
             }
             footer b { color: #9ca3af; font-weight: 600; }
             a { color: #3b82f6; }
-
-            /* --- cache progress overlay --- */
-            #cacheOverlay {
-                position: fixed;
-                inset: 0;
-                background: rgba(10, 14, 26, 0.96);
-                z-index: 9999;
-                display: none;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 20px;
-                padding: 32px;
-                text-align: center;
-            }
-            #cacheOverlay.show { display: flex; }
-            #cacheOverlay .title {
-                font-size: 18px;
-                font-weight: 700;
-                color: #e5e7eb;
-                letter-spacing: 0.5px;
-            }
-            #cacheOverlay .sub {
-                font-size: 13px;
-                color: #6b7280;
-            }
-            .barTrack {
-                width: 100%;
-                max-width: 420px;
-                height: 14px;
-                background: #121826;
-                border: 1px solid #1e2a3a;
-                border-radius: 10px;
-                overflow: hidden;
-            }
-            .barFill {
-                height: 100%;
-                width: 0%;
-                background: linear-gradient(90deg, #3b82f6, #22c55e);
-                transition: width 0.2s ease;
-                border-radius: 10px;
-            }
-            #cacheOverlay .pct {
-                font-family: 'logging', "JetBrains Mono", monospace;
-                font-size: 32px;
-                font-weight: 800;
-                color: #f5b301;
-                letter-spacing: 1px;
-                -webkit-font-feature-settings: "tnum";
-                font-feature-settings: "tnum";
-            }
-            #cacheOverlay .msg {
-                font-size: 12px;
-                color: #6b7280;
-                font-family: 'logging', monospace;
-            }
         </style>
         <script>
         // First visit: AppCache not primed → go prime it.
-        if (window.applicationCache.status == '0') {
+        if (window.applicationCache && window.applicationCache.status == '0') {
             window.location.replace("cache.html");
         }
         </script>
     </head>
     <body>
 
-        <!-- Cache progress overlay -->
-        <div id="cacheOverlay">
-            <div class="title">Installing Offline Cache</div>
-            <div class="sub">primes psfree_lapse.cache into AppCache</div>
-            <div class="barTrack"><div class="barFill" id="cacheBar"></div></div>
-            <div class="pct" id="cachePct">0%</div>
-            <div class="msg" id="cacheMsg">waiting…</div>
-        </div>
-
         <div class="wrap">
             <div class="left">
-                <h1><span class="gold">GoldHen v2.4b19.3</span> for FW 9.00</h1>
+                <h1><span class="gold">GoldHen v2.4b19.3</span> for FW 5.05 up to 14.05</h1>
                 <div class="fw" id="fwLine">detecting firmware…</div>
                 <div class="status" id="statusPill">booting…</div>
             </div>
@@ -223,11 +157,6 @@
             var termDot = $("termDot");
             var termState = $("termState");
 
-            var overlay = $("cacheOverlay");
-            var bar = $("cacheBar");
-            var pct = $("cachePct");
-            var cmsg = $("cacheMsg");
-
             function log(msg) {
                 consoleEl.textContent += msg + "\n";
                 consoleEl.scrollTop = consoleEl.scrollHeight;
@@ -241,16 +170,6 @@
             function setTerm(text, cls) {
                 termState.textContent = text;
                 termDot.className = "dot" + (cls ? " " + cls : "");
-            }
-
-            // --- cache progress overlay ---
-            function showOverlay() { overlay.classList.add("show"); }
-            function hideOverlay() { overlay.classList.remove("show"); }
-            function setProgress(p, label) {
-                p = Math.max(0, Math.min(100, Math.round(p)));
-                bar.style.width = p + "%";
-                pct.textContent = p + "%";
-                if (label) cmsg.textContent = label;
             }
 
             // --- firmware ---
@@ -268,7 +187,7 @@
 
             // --- auto-run chain ---
             log("PSFree-Lapse host ready");
-            log("booting alert.mjs → psfree.mjs → lapse.mjs → send.mjs → goldhen.bin");
+            log("booting alert.mjs -> psfree.mjs -> lapse.mjs -> send.mjs -> goldhen.bin");
             setPill("running…", "warn");
             setTerm("running", "ok");
 
@@ -279,71 +198,13 @@
                 log("alert.mjs loaded");
                 setPill("chain active", "ok");
                 setTerm("active", "ok");
-                hideOverlay();
             };
             s.onerror = function () {
                 log("ERROR: failed to load ./alert.mjs");
                 setPill("load failed", "err");
                 setTerm("error", "err");
-                hideOverlay();
             };
             document.head.appendChild(s);
-
-            // --- AppCache progress wiring ---
-            if (window.applicationCache) {
-                var ac = window.applicationCache;
-
-                ac.addEventListener("checking", function () {
-                    showOverlay();
-                    setProgress(0, "checking for updates…");
-                    log("appcache: checking");
-                });
-                ac.addEventListener("downloading", function () {
-                    showOverlay();
-                    setProgress(0, "downloading cache…");
-                    log("appcache: downloading");
-                });
-                ac.addEventListener("progress", function (e) {
-                    showOverlay();
-                    var p = e.total ? (e.loaded / e.total) * 100 : 0;
-                    setProgress(p, "downloading " + e.loaded + " / " + e.total);
-                    log("appcache: " + Math.round(p) + "%");
-                });
-                ac.addEventListener("cached", function () {
-                    setProgress(100, "cache installed");
-                    log("appcache: cached");
-                    setTimeout(hideOverlay, 600);
-                });
-                ac.addEventListener("updateready", function () {
-                    setProgress(100, "cache updated");
-                    log("appcache: updateready");
-                    setTimeout(function () {
-                        ac.swapCache();
-                        hideOverlay();
-                    }, 600);
-                });
-                ac.addEventListener("noupdate", function () {
-                    setProgress(100, "cache up to date");
-                    log("appcache: noupdate");
-                    setTimeout(hideOverlay, 400);
-                });
-                ac.addEventListener("error", function () {
-                    cmsg.textContent = "cache error — continuing";
-                    log("appcache: error");
-                    setTimeout(hideOverlay, 800);
-                });
-                ac.addEventListener("obsolete", function () {
-                    log("appcache: obsolete");
-                });
-
-                // If already cached, no overlay needed
-                if (ac.status !== 0 && ac.status !== 2) {
-                    hideOverlay();
-                } else {
-                    showOverlay();
-                    setProgress(0, "checking cache…");
-                }
-            }
         })();
         </script>
     </body>
